@@ -29,6 +29,16 @@ export class RadarContainer extends Container {
     super(ctx, env);
     this.envVars = Object.fromEntries(SECRET_NAMES.map((name) => [name, env[name] ?? ""]));
   }
+
+  async runtimeStatus() {
+    return { ...(await this.getState()), running: this.ctx.container.running,
+      inflightRequests: this.inflightRequests, sleepAfter: this.sleepAfter };
+  }
+
+  onStart() { console.log(JSON.stringify({ event: "radar_container_started" })); }
+  onStop({ exitCode, reason }) {
+    console.log(JSON.stringify({ event: "radar_container_stopped", exitCode, reason }));
+  }
 }
 
 const STATE_KEY = "state.tgz";
@@ -173,6 +183,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/health") return new Response("ok");
+    if (url.pathname === "/api/runtime") {
+      if (!authorized(request, env)) return new Response("unauthorized", { status: 401 });
+      if (request.method !== "GET") return new Response("method not allowed", { status: 405 });
+      return Response.json(await getContainer(env.RADAR_CONTAINER, "radar").runtimeStatus(),
+        { headers: readingHeaders("application/json; charset=utf-8") });
+    }
     if (url.pathname === "/") return new Response(page, { headers: readingHeaders("text/html; charset=utf-8") });
     if (url.pathname === "/reader.css") return new Response(styles, { headers: readingHeaders("text/css; charset=utf-8") });
     if (url.pathname === "/reader.js") return new Response(client, { headers: readingHeaders("application/javascript; charset=utf-8") });

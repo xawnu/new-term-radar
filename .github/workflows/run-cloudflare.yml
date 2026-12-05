@@ -58,4 +58,21 @@ jobs:
               raise SystemExit(f"Report: HTTP {error.code}") from None
           if not report:
               raise SystemExit("Report is empty")
+          # Observe idle shutdown without starting or pinging the container.
+          import time
+          deadline = time.monotonic() + 13 * 60
+          while time.monotonic() < deadline:
+              request = urllib.request.Request(
+                  "https://radar.9180.net/api/runtime",
+                  headers={"Authorization": "Bearer " + token, "User-Agent": "new-term-radar-actions/1.0"},
+              )
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  runtime = json.load(response)
+              print(json.dumps(runtime), flush=True)
+              if not runtime["running"]:
+                  print("Verified: daily report saved, container asleep", flush=True)
+                  break
+              time.sleep(30)
+          else:
+              raise SystemExit("Container did not sleep after daily run")
           PY

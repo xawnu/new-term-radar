@@ -16,6 +16,7 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -128,5 +129,29 @@ class Handler(BaseHTTPRequestHandler):
         return
 
 
+class RadarHTTPServer(ThreadingHTTPServer):
+    # Drain a running request (including its state response) before exiting.
+    daemon_threads = False
+    block_on_close = True
+
+
+def serve(address=("0.0.0.0", 8080), handler=Handler):
+    with RadarHTTPServer(address, handler) as server:
+        stopping = threading.Event()
+
+        def shutdown(signum, frame):
+            if stopping.is_set():
+                return
+            stopping.set()
+            print(json.dumps({"event": "container_shutdown", "signal": signum}), flush=True)
+            # shutdown() must run outside the serve_forever thread, or it deadlocks.
+            threading.Thread(target=server.shutdown, daemon=True).start()
+
+        # Python is PID 1 in the image: unhandled SIGTERM is ignored by Linux.
+        signal.signal(signal.SIGTERM, shutdown)
+        signal.signal(signal.SIGINT, shutdown)
+        server.serve_forever(poll_interval=0.1)
+
+
 if __name__ == "__main__":
-    ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+    serve()

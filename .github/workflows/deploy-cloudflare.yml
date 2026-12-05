@@ -50,7 +50,7 @@ jobs:
 
       - name: Install wrangler and the containers package
         working-directory: cloudflare
-        run: npm install
+        run: npm ci
 
       - name: Create the R2 state bucket (skipped if it exists)
         working-directory: cloudflare
@@ -67,7 +67,7 @@ jobs:
       - name: Test container runtime configuration and radar behavior
         run: |
           python -m pip install -r requirements.txt pytest
-          python -m pytest -q cloudflare/tests/test_runtime.py tests/test_radar.py
+          RUN_DOCKER_TESTS=1 python -m pytest -q cloudflare/tests/test_runtime.py cloudflare/tests/test_shutdown.py tests/test_radar.py
 
       - name: Set the secrets that are provided
         working-directory: cloudflare
